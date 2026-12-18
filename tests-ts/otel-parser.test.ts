@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { SNAPSHOT } from "../src/pricing/loader.js";
 import { readFileSync } from "node:fs";
 import { isChatSpan, normalizeSpan } from "../src/otel/parser.js";
 
 const fixture = JSON.parse(readFileSync("tests/fixtures/sample-otel-span.jsonl", "utf-8").trim()) as unknown;
 
 describe("OTel parser", () => {
+  beforeAll(() => { vi.stubEnv("COPILOT_COST_PRICING", SNAPSHOT); });
+  afterAll(() => { vi.unstubAllEnvs(); });
   it("identifies chat spans and skips metric records", () => {
     expect(isChatSpan({ scopeMetrics: [] })).toBe(false);
     expect(isChatSpan({ type: "span", name: "chat claude", attributes: { "gen_ai.request.model": "claude-opus-4.7" } })).toBe(true);

@@ -13,5 +13,6 @@
     "context_window_size": 1000000,
     "used_percentage": 4.43
   },
+  "ai_used": {"total_nano_aiu": 29340000000, "formatted": "29.34 AIC"},
   "cost": {"total_premium_requests": 10, "total_api_duration_ms": 12345}
 }

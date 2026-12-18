@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-18
+
+- Use Copilot-reported AI credits for the CLI footer, app Canvas and local dashboard. Legacy OpenTelemetry estimates are opt-in.
+- Explore local history by date, model and session with a shared Copilot Cost interface and filtered CSV exports.
+- Display USD to the nearest cent with a decimal comma, preserving precision for aggregation.
+- Install a standalone footer that survives checkout removal and verify it with `doctor`. Reinstall after upgrading to repair older launchers.
+
+### Security
+
+- Keep dashboard exception details in the local terminal instead of returning them to HTTP clients.
+- Restrict CI to read-only repository contents and disable checkout credential persistence.
+- Update development dependencies and remove the unused Tailwind toolchain to address Dependabot alerts.
+
 ## [0.3.1] - 2026-07-16
 
 ### Fixed

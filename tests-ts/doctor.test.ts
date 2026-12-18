@@ -39,9 +39,7 @@ describe("doctor", () => {
     await expect(cmdDoctor()).resolves.toBe(0);
     expect(logs.join("\n")).toContain("OK: settings statusLine");
     expect(logs.join("\n")).not.toContain("settings experimental");
-    expect(logs.join("\n")).toContain("OK: pricing");
-    expect(logs.join("\n")).toContain("OK: pricing cache");
-    expect(logs.join("\n")).toContain("WARN: shell restart");
+    expect(logs.join("\n")).not.toContain("shell restart");
     expect(logs.join("\n")).toContain("OK: sample render");
     expect(logs.join("\n")).toContain("OK: shim executable");
     expect(logs.join("\n")).toContain("dashboard readiness");
@@ -55,7 +53,7 @@ describe("doctor", () => {
     expect(logs.join("\n")).toContain("FAIL: settings statusLine");
     expect(logs.join("\n")).not.toContain("settings experimental");
     expect(logs.join("\n")).toContain("FAIL: shim executable");
-    expect(logs.join("\n")).toContain("missing copilot-cost block");
+    expect(logs.join("\n")).toContain("WARN: usage history");
   });
 
   it.each([true, false])("passes with experimental: %s", async (experimental) => {
@@ -73,7 +71,7 @@ describe("doctor", () => {
     expect(logs.join("\n")).not.toContain("settings experimental");
   });
 
-  it("explains missing OTel output after install", async () => {
+  it("does not require OTel output after install", async () => {
     const logs: string[] = [];
     vi.spyOn(console, "log").mockImplementation((msg?: unknown) => { logs.push(String(msg)); });
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -81,8 +79,7 @@ describe("doctor", () => {
     await cmdInstall({ yes: true });
     rmSync(path.join(root, "no-otel-files", ".copilot", "otel"), { recursive: true, force: true });
     await expect(cmdDoctor()).resolves.toBe(0);
-    expect(logs.join("\n")).toContain("WARN: otel jsonl files");
-    expect(logs.join("\n")).toContain("send a Copilot CLI prompt after shell restart");
+    expect(logs.join("\n")).not.toContain("otel jsonl files");
   });
 
   it("warns when Copilot CLI feature flag STATUS_LINE is false", async () => {

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copilot Cost</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/icon.png">
+<script type="module" src="/app.js"></script>
+<main>
+  <header>
+    <h1><img src="/icon.png" alt="" width="28" height="28">Copilot Cost</h1>
+    <select id="days" aria-label="Date range">
+      <option value="all">All history</option><option value="1">Today</option>
+      <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+      <option value="custom">Custom dates</option>
+    </select>
+    <button id="refresh" aria-label="Refresh usage" title="Refresh usage">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2v4h-4M14 6a6 6 0 1 0-.4 5"/>
+      </svg>
+    </button>
+    <button id="export" disabled>Export CSV</button>
+  </header>
+  <div class="filters">
+    <div id="dates" hidden>
+      <label>From <input id="from" type="date"></label>
+      <label>To <input id="to" type="date"></label>
+    </div>
+    <select id="model" aria-label="Model"><option value="">All models</option></select>
+    <select id="split" aria-label="Chart breakdown">
+      <option value="top">Top models + other</option>
+      <option value="all">Every model separately</option>
+      <option value="total">Combined cost</option>
+    </select>
+    <input id="search" type="search" aria-label="Filter sessions" placeholder="Name, path, or session ID">
+  </div>
+  <p id="status" role="status">Reading AI credits…</p>
+  <div id="report" hidden>
+    <div class="overview">
+      <section>
+        <div class="heading">
+          <h2 id="heading">Usage value</h2>
+          <div class="switch" role="group" aria-label="Cost view">
+            <button id="daily" aria-pressed="true">Daily</button>
+            <button id="cumulative" aria-pressed="false">Cumulative</button>
+          </div>
+        </div>
+        <strong id="total"></strong>
+        <div id="period"></div>
+        <div id="plot">
+          <svg id="chart" width="100%" height="200" aria-hidden="true"></svg>
+          <input type="range" min="0" step="1" id="cursor" aria-label="Inspect daily cost">
+          <div id="tooltip" hidden></div>
+        </div>
+        <div id="peak"></div>
+      </section>
+      <section>
+        <h2>Cost by model</h2>
+        <div class="mix">
+          <div class="ring">
+            <svg viewBox="0 0 120 120" id="donut" aria-hidden="true"></svg>
+            <div><b id="modelCount"></b><span id="modelLabel"></span></div>
+          </div>
+          <div id="legend"></div>
+        </div>
+      </section>
+    </div>
+    <dl>
+      <div><dt>Fresh input</dt><dd id="input"></dd></div>
+      <div><dt>Output tokens</dt><dd id="output"></dd></div>
+      <div><dt>Cache tokens</dt><dd id="cache"></dd></div>
+      <div><dt>Sessions</dt><dd id="count"></dd></div>
+    </dl>
+    <nav aria-label="Breakdown">
+      <button aria-pressed="true" id="models">Models</button>
+      <button aria-pressed="false" id="sessions">Sessions</button>
+      <select id="sort" aria-label="Sort breakdown">
+        <option value="default">Default order</option><option value="cost">Highest cost</option>
+        <option value="tokens">Most tokens</option><option value="name">Name</option>
+      </select>
+    </nav>
+    <div class="scroll"><table>
+      <thead><tr><th id="label">Model</th><th id="metric">Tokens</th><th>Cost</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <button id="more" hidden>Show more</button>
+  </div>
+  <footer>Local usage · UTC dates · 1 GitHub AI credit = $0,01 USD before plan allowances.</footer>
+  <dialog aria-labelledby="title">
+    <div class="heading"><h2 id="title"></h2><button id="close">Close</button></div>
+    <p id="identity"></p>
+    <div class="scroll"><table>
+      <thead><tr><th>UTC</th><th>Model</th><th>Fresh</th><th>Cache</th><th>Output</th><th>AIC</th><th>USD</th></tr></thead>
+      <tbody id="calls"></tbody>
+    </table></div>
+  </dialog>
+</main>
+</html>

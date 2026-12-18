@@ -1,27 +1,12 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const require = createRequire(import.meta.url);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const tailwind = require.resolve("tailwindcss/lib/cli.js");
-
-const result = spawnSync(process.execPath, [
-  tailwind,
-  "-i",
-  "dashboard-ui/styles.src.css",
-  "-o",
-  "dashboard-ui/dist/styles.css",
-  "--minify",
-], {
-  cwd: root,
-  env: { ...process.env, BROWSERSLIST_IGNORE_OLD_DATA: "1" },
-  stdio: "inherit",
-});
-
-if (result.error) throw result.error;
-if (result.status !== 0) process.exit(result.status ?? 1);
-
-await import("./copy-ui.mjs");
+const source = resolve(root, ".github", "extensions", "copilot-cost");
+const out = resolve(root, "dashboard-ui", "dist");
+mkdirSync(out, { recursive: true });
+for (const file of ["app.js", "credits.mjs", "icon.png", "index.html", "style.css"]) {
+  copyFileSync(resolve(source, file), resolve(out, file === "style.css" ? "styles.css" : file));
+}

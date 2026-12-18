@@ -1,12 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, chmodSync, copyFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import process, { stdin as input, stdout as output } from "node:process";
 import { createInterface } from "node:readline/promises";
-import { cacheIsFresh, refreshPricing } from "./pricing/fetcher.js";
-import { loadPricing } from "./pricing/loader.js";
-import { renderPayload } from "./render.js";
 import { packageRoot } from "./util/package-root.js";
 
 export const OTEL_BEGIN = "# >>> copilot-cost OTel exporter >>>";
@@ -17,6 +14,7 @@ export interface InstallPaths {
   copilotDir: string;
   binDir: string;
   shimPath: string;
+  rendererPath: string;
   settingsPath: string;
   profilePath: string;
   profileKind: "posix" | "powershell";
@@ -87,7 +85,7 @@ export function ensureOtelExporterFile(home = currentHome()): string {
 
 export function resolveInstallPaths(env: NodeJS.ProcessEnv = process.env): InstallPaths {
   const home = env.HOME || homedir();
-  const copilotDir = path.join(home, ".copilot");
+  const copilotDir = path.resolve(env.COPILOT_HOME || path.join(home, ".copilot"));
   const shell = path.basename(env.SHELL || "");
   const profileKind = !shell && isWindows() ? "powershell" : "posix";
   const powerShellProfileDir =
@@ -100,6 +98,7 @@ export function resolveInstallPaths(env: NodeJS.ProcessEnv = process.env): Insta
     copilotDir,
     binDir: path.join(copilotDir, "bin"),
     shimPath: path.join(copilotDir, "bin", isWindows() ? "copilot-cost.cmd" : "copilot-cost"),
+    rendererPath: path.join(copilotDir, "bin", "copilot-cost-statusline.mjs"),
     settingsPath: path.join(copilotDir, "settings.json"),
     profilePath:
       profileKind === "powershell"
@@ -107,10 +106,6 @@ export function resolveInstallPaths(env: NodeJS.ProcessEnv = process.env): Insta
         : path.join(home, profileName),
     profileKind,
   };
-}
-
-function cliPathFromInstallModule(): string {
-  return path.join(path.dirname(fileURLToPath(import.meta.url)), "cli.js");
 }
 
 function shellQuote(value: string): string {
@@ -189,10 +184,12 @@ export function removeOtelExporterBlock(profilePath = resolveInstallPaths().prof
   return true;
 }
 
-function writeShim(shimPath: string): void {
-  mkdirSync(path.dirname(shimPath), { recursive: true });
-  const target = cliPathFromInstallModule();
-  const body = isWindows() ? `@echo off\r\nnode "${target}" render %*\r\n` : `#!/bin/sh\nexec node ${shellQuote(target)} render "$@"\n`;
+function writeShim({ binDir, shimPath, rendererPath }: InstallPaths): void {
+  mkdirSync(binDir, { recursive: true });
+  copyFileSync(path.join(packageRoot(import.meta.url), "dist", "statusline.js"), rendererPath);
+  const body = isWindows()
+    ? `@echo off\r\n"${process.execPath}" "${rendererPath}"\r\n`
+    : `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(rendererPath)}\n`;
   writeFileSync(shimPath, body, "utf-8");
   if (!isWindows()) chmodSync(shimPath, 0o755);
 }
@@ -214,27 +211,21 @@ function installSettings(settingsPath: string, shimPath: string): "updated" | "a
 export async function cmdInstall(opts: { yes?: boolean; otelProfile?: boolean } = {}): Promise<number> {
   const paths = resolveInstallPaths();
   mkdirSync(paths.copilotDir, { recursive: true });
-  ensureOtelExporterFile(paths.home);
-  writeShim(paths.shimPath);
+  writeShim(paths);
   const settingsAction = installSettings(paths.settingsPath, paths.shimPath);
 
   let otelAction: "appended" | "already-present" | "skipped" = "skipped";
-  const shouldOfferProfileEdit = opts.otelProfile !== false;
-  if (!shouldOfferProfileEdit) {
-    console.log(`OTel profile edit skipped. Add this block to your shell profile to enable capture:\n${otelBlock(paths.profileKind)}`);
-  } else {
+  if (opts.otelProfile) {
+    ensureOtelExporterFile(paths.home);
     otelAction = appendOtelExporterBlock(paths.profilePath, paths.profileKind);
   }
-
-  await refreshPricing({ force: false, dest: pricingCachePath(paths.home) });
 
   console.log([
     "copilot-cost installed:",
     `  shim: ${paths.shimPath}`,
     `  settings: ${paths.settingsPath} (${settingsAction}; statusLine)`,
-    `  shell profile: ${paths.profilePath}`,
-    "  restart: restart Copilot CLI or open a new shell for OTel env vars",
-    `  otel env: ${otelAction}`,
+    "  restart Copilot CLI; enable Custom under /statusline if hidden",
+    ...(opts.otelProfile ? [`  otel env: ${otelAction}; restart your shell`] : []),
     "  dashboard: run copilot-cost dashboard when you want the local dashboard",
     "  verify: run copilot-cost doctor after restarting",
   ].join("\n"));
@@ -253,6 +244,7 @@ export async function cmdUninstall(opts: { yes?: boolean } = {}): Promise<number
   }
   removeOtelExporterBlock(paths.profilePath);
   if (existsSync(paths.shimPath)) rmSync(paths.shimPath, { force: true });
+  rmSync(paths.rendererPath, { force: true });
 
   const cacheDir = pricingCacheDir(paths.home);
   if (existsSync(cacheDir) && (opts.yes || (process.stdin.isTTY && (await confirm(`Remove cache directory ${cacheDir}?`, opts.yes))))) {
@@ -271,6 +263,7 @@ function okLine(label: string, ok: boolean, detail: string, fail = true): boolea
 function samplePayload(): unknown {
   return {
     session_id: "synthetic-doctor-session",
+    ai_used: { total_nano_aiu: 12500000000 },
     session_name: "Doctor smoke test",
     cwd: "/demo/workspace",
     model: { id: "claude-sonnet-4.5", display_name: "Claude Sonnet 4.5" },
@@ -294,23 +287,8 @@ export async function cmdDoctor(): Promise<number> {
   const statusLine = settings?.statusLine as { command?: unknown } | undefined;
   if (!okLine("settings statusLine", Boolean(settings && statusLine?.command === paths.shimPath), `${paths.settingsPath}; expected command ${paths.shimPath}`)) failed = true;
 
-  try {
-    const pricing = loadPricing(pricingCachePath(paths.home));
-    if (!okLine("pricing", Object.keys(pricing.models).length > 0, "pricing cache or bundled snapshot loadable")) failed = true;
-    const cachePath = pricingCachePath(paths.home);
-    const cacheDetail = existsSync(cachePath)
-      ? `${cachePath} (${cacheIsFresh(cachePath) ? "fresh" : "stale; run copilot-cost refresh-pricing --force"})`
-      : `${cachePath} missing; using bundled snapshot until copilot-cost refresh-pricing succeeds`;
-    okLine("pricing cache", existsSync(cachePath), cacheDetail, false);
-  } catch (error) {
-    failed = true;
-    okLine("pricing", false, error instanceof Error ? error.message : String(error));
-  }
-
-  const profileConfigured = hasOtelBlock(paths.profilePath);
-  okLine("otel profile block", profileConfigured, profileConfigured ? paths.profilePath : `${paths.profilePath} missing copilot-cost block; run copilot-cost install`, false);
-  const envEnabled = process.env.COPILOT_OTEL_ENABLED === "true" && process.env.COPILOT_OTEL_EXPORTER_TYPE === "file" && Boolean(process.env.COPILOT_OTEL_FILE_EXPORTER_PATH);
-  okLine("shell restart", envEnabled, envEnabled ? "current shell has COPILOT_OTEL_* file exporter variables" : "restart your shell and Copilot CLI so COPILOT_OTEL_* variables take effect", false);
+  const store = path.join(paths.copilotDir, "session-store.db");
+  okLine("usage history", existsSync(store), `${store}; Copilot records usage automatically`, false);
   const statusLineFlag = detectStatusLineFeatureFlag(paths.home);
   if (statusLineFlag.state === "disabled") {
     okLine(
@@ -327,22 +305,22 @@ export async function cmdDoctor(): Promise<number> {
       false,
     );
   }
-  const otelPath = otelDir(paths.home);
-  const jsonlCount = existsSync(otelPath) ? readdirSync(otelPath).filter((name) => name.endsWith(".jsonl") && name !== "copilot-cost-meta.jsonl").length : 0;
-  okLine("otel jsonl files", jsonlCount > 0, `${otelPath} (${jsonlCount}); if zero, send a Copilot CLI prompt after shell restart`, false);
-
-  try {
-    const rendered = renderPayload(samplePayload(), { persist: false });
-    if (!okLine("sample render", rendered.length > 0, rendered)) failed = true;
-  } catch (error) {
-    failed = true;
-    okLine("sample render", false, error instanceof Error ? error.message : String(error));
-  }
-
   const executable = existsSync(paths.shimPath) && (isWindows() || (statSync(paths.shimPath).mode & 0o111) !== 0);
   if (!okLine("shim executable", executable, paths.shimPath)) failed = true;
+  if (executable && statusLine?.command === paths.shimPath) {
+    const result = spawnSync(isWindows() ? "cmd.exe" : paths.shimPath,
+      isWindows() ? ["/d", "/c", ".\\copilot-cost.cmd"] : [], {
+        cwd: paths.binDir, input: JSON.stringify(samplePayload()), encoding: "utf8", timeout: 5000,
+        windowsHide: true,
+        env: { ...process.env, COPILOT_COST_FORMAT: "compact", COPILOT_COST_METRIC: "both", COPILOT_COST_NO_COLOR: "1" },
+      });
+    const rendered = result.stdout?.trim();
+    const ok = result.status === 0 && rendered === "$0,13 · 12,50 AIC";
+    const detail = ok ? rendered : `${result.error?.message || result.stderr?.trim() || rendered || "no output"}; run copilot-cost install`;
+    if (!okLine("sample render", ok, detail)) failed = true;
+  }
   const dashboardDir = path.resolve(packageRoot(import.meta.url), "dashboard-ui", "dist");
-  const missingDashboardFiles = ["index.html", "app.js", "styles.css"].filter((file) => !existsSync(path.join(dashboardDir, file)));
+  const missingDashboardFiles = ["index.html", "app.js", "credits.mjs", "icon.png", "styles.css"].filter((file) => !existsSync(path.join(dashboardDir, file)));
   okLine(
     "dashboard readiness",
     missingDashboardFiles.length === 0,
