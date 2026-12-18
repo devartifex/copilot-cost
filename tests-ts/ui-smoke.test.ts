@@ -25,7 +25,7 @@ function expectJson(res: Response): void {
 beforeAll(async () => {
   // Keep the smoke test dependency-free: build static dashboard assets once if dist is absent.
   if (!existsSync(path.join(uiDist, "index.html")) || !existsSync(path.join(uiDist, "styles.css")) || !existsSync(path.join(uiDist, "app.js"))) {
-    execFileSync("npm", ["run", "build:ui"], { cwd: projectRoot, stdio: "inherit" });
+    execFileSync(process.execPath, ["scripts/build-ui.mjs"], { cwd: projectRoot, stdio: "inherit" });
   }
 
   rmSync(smokeRoot, { recursive: true, force: true });
@@ -71,6 +71,7 @@ beforeAll(async () => {
   process.env = {
     ...envWithoutOtel,
     HOME: smokeRoot,
+    COPILOT_COST_LEGACY_OTEL: "1",
     COPILOT_OTEL_DIR: otelDir,
     COPILOT_OTEL_ENABLED: "true",
     COPILOT_OTEL_EXPORTER_TYPE: "file",
@@ -104,27 +105,21 @@ describe("dashboard UI smoke", () => {
     expect(html.status).toBe(200);
     expect(html.headers.get("content-type")).toContain("text/html");
     const htmlBody = await html.text();
-    expect(htmlBody).toContain('<main id="page"');
-    expect(htmlBody).toContain("Overview");
+    expect(htmlBody).toContain("Copilot Cost</h1>");
 
     const css = await fetch(`${baseUrl}/styles.css`);
     expect(css.status).toBe(200);
     expect(css.headers.get("content-type")).toContain("text/css");
     const cssBody = await css.text();
-    expect(cssBody).toContain("--background");
-    expect(cssBody).toContain("--accent");
+    expect(cssBody).toContain("--series0");
 
     const js = await fetch(`${baseUrl}/app.js`);
     expect(js.status).toBe(200);
     expect(js.headers.get("content-type")).toMatch(/(?:application|text)\/javascript/);
     const jsBody = await js.text();
-    expect(jsBody).toContain("./chart.umd.js");
+    expect(jsBody).toContain("/history");
     expect(jsBody).not.toContain("cdn.jsdelivr.net");
 
-    const chart = await fetch(`${baseUrl}/chart.umd.js`);
-    expect(chart.status).toBe(200);
-    expect(chart.headers.get("content-type")).toMatch(/(?:application|text)\/javascript/);
-    expect(await chart.text()).toContain("Chart");
   });
 
   it("serves non-empty dashboard API responses", async () => {

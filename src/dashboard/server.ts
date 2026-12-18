@@ -9,7 +9,7 @@ import { appendOtelExporterBlock, ensureOtelExporterFile, hasOtelBlock, resolveI
 import { resolveOtelDir, resolveOtelFiles } from "../otel/paths.js";
 import { readAllCalls } from "../otel/reader.js";
 import { summary, sessions, sessionDetail, timeseries, models, exportCsv } from "../otel/aggregations.js";
-import type { NormalizedCall } from "../otel/parser.js";
+import { history } from "../../.github/extensions/copilot-cost/history.mjs";
 import { packageRoot } from "../util/package-root.js";
 
 type Range = "7d" | "30d" | "90d" | "all";
@@ -42,8 +42,8 @@ function rangeParam(url: URL): Range {
   return value === "7d" || value === "30d" || value === "90d" || value === "all" ? value : "7d";
 }
 
-function readCalls(): NormalizedCall[] {
-  return readAllCalls();
+function readUsage() {
+  return process.env.COPILOT_COST_LEGACY_OTEL === "1" ? { rows: readAllCalls(), legacy: true } : history();
 }
 
 function health(): Record<string, unknown> {
@@ -97,7 +97,9 @@ async function handle(req: IncomingMessage, res: ServerResponse, expectedPort: (
     if (method === "GET" && url.pathname === "/") return serveFile(res, "index.html", "text/html; charset=utf-8");
     if (method === "GET" && url.pathname === "/styles.css") return serveFile(res, "styles.css", "text/css; charset=utf-8");
     if (method === "GET" && url.pathname === "/app.js") return serveFile(res, "app.js", "text/javascript; charset=utf-8");
-    if (method === "GET" && url.pathname === "/chart.umd.js") return serveFile(res, "chart.umd.js", "text/javascript; charset=utf-8");
+    if (method === "GET" && url.pathname === "/credits.mjs") return serveFile(res, "credits.mjs", "text/javascript; charset=utf-8");
+    if (method === "GET" && url.pathname === "/icon.png") return serveFile(res, "icon.png", "image/png");
+    if (method === "GET" && url.pathname === "/history") return json(res, 200, readUsage());
     if (method === "GET" && url.pathname === "/api/health") return json(res, 200, health());
     if (method === "GET" && url.pathname === "/api/pricing") return json(res, 200, loadPricing());
     if (method === "POST" && url.pathname === "/api/refresh-pricing") {
@@ -112,7 +114,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, expectedPort: (
     }
 
     if (url.pathname.startsWith("/api/")) {
-      const calls = readCalls();
+      const calls = readUsage().rows;
       if (method === "GET" && url.pathname === "/api/summary") return json(res, 200, summary(calls));
       if (method === "GET" && url.pathname === "/api/sessions") return json(res, 200, sessions(calls));
       const sessionMatch = /^\/api\/sessions\/([^/]+)$/.exec(url.pathname);
@@ -125,7 +127,8 @@ async function handle(req: IncomingMessage, res: ServerResponse, expectedPort: (
     }
     return json(res, 404, { error: "not found" });
   } catch (error) {
-    return json(res, 500, { error: error instanceof Error ? error.message : String(error) });
+    console.error("Dashboard request failed:", error instanceof Error ? error.message : error);
+    return json(res, 500, { error: "Internal server error" });
   }
 }
 

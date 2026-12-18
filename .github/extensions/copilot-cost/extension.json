@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "copilot-cost",
+      "displayName": "Copilot Cost",
+      "icon": "icon.png",
+      "description": "Show live GitHub AI credits and USD for this session or explore local history by date, model and session.",
+      "inputSchema": { "type": "object", "additionalProperties": false },
+      "actions": [
+        {
+          "name": "usage",
+          "description": "Read current session credits and USD from Copilot."
+        }
+      ]
+    }
+  ]
+}

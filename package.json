@@ -1,7 +1,7 @@
 {
   "name": "copilot-cost",
-  "version": "0.3.1",
-  "description": "Local-only GitHub Copilot CLI statusline + dashboard for real-time token cost tracking. Reads OpenTelemetry traces, never sends data anywhere.",
+  "version": "0.4.0",
+  "description": "Local Copilot CLI statusline, app Canvas and history dashboard using GitHub AI credits.",
   "keywords": [
     "github",
     "copilot",
@@ -9,8 +9,8 @@
     "statusline",
     "cost",
     "tokens",
-    "opentelemetry",
-    "otel",
+    "ai-credits",
+    "canvas",
     "dashboard"
   ],
   "license": "MIT",
@@ -26,6 +26,9 @@
   "files": [
     "dist",
     "dashboard-ui/dist",
+    ".github/extensions/copilot-cost",
+    "!.github/extensions/*/.source-write.lock",
+    "!.github/extensions/*/*.d.mts",
     "!dist/**/*.map",
     "!dashboard-ui/dist/**/*.map",
     "!dashboard-ui/README.md",
@@ -38,6 +41,7 @@
     "build:js": "tsup",
     "build:ui": "node scripts/build-ui.mjs",
     "dev": "tsup --watch",
+    "pretest": "npm run build:js",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:watch": "vitest",
@@ -52,15 +56,13 @@
     "screenshots:demo": "node scripts/generate-demo-screenshots.mjs"
   },
   "dependencies": {
-    "chart.js": "^4.4.4",
     "commander": "^12.1.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.60.0",
     "@types/node": "^22.7.0",
-    "tailwindcss": "^3.4.13",
-    "tsup": "^8.3.0",
+    "tsup": "^9.0.0",
     "typescript": "^5.6.2",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   }
 }

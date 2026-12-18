@@ -16,7 +16,8 @@ export interface NormalizedCall {
   reasoning: number;
   usd_cost: number;
   duration_ms: number;
-  source: "cli-span" | "chat-logrecord" | "unknown";
+  source: "cli-span" | "chat-logrecord" | "unknown" | "usage" | "shutdown";
+  status?: "complete" | "partial" | "unavailable";
 }
 
 type JsonObject = Record<string, unknown>;

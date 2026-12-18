@@ -7,3 +7,4 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .DS_Store
+.github/extensions/*/.source-write.lock

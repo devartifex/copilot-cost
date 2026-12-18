@@ -26,15 +26,15 @@ afterEach(() => {
 describe("renderPayload", () => {
   it("renders default standard format", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
-    const output = renderPayload(payload, { persist: false });
-    expect(output).toContain("$0.2934");
-    expect(output).toContain("29.34 AIC");
+    const output = renderPayload(payload);
+    expect(output).toContain("$0,29");
+    expect(output).toContain("29,34 AIC");
     expect(output).toContain("38.2k in / 6.1k out");
   });
 
-  it("does not write session metadata when persistence is disabled", () => {
+  it("does not write session metadata", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
-    renderPayload(payload, { persist: false });
+    renderPayload(payload);
     expect(existsSync(path.join(process.env.COPILOT_OTEL_DIR ?? "", "copilot-cost-meta.jsonl"))).toBe(false);
   });
 
@@ -43,23 +43,23 @@ describe("renderPayload", () => {
     const malformedPayload = JSON.parse(JSON.stringify(payload)) as { context_window: { total_input_tokens: string } };
     malformedPayload.context_window.total_input_tokens = "not-a-number";
 
-    const output = renderPayload(malformedPayload, { persist: false });
+    const output = renderPayload(malformedPayload);
 
-    expect(output).toMatch(/\d+\.\d{2} AIC/);
+    expect(output).toMatch(/\d+,\d{2} AIC/);
     expect(output).not.toContain("NaN");
   });
 
   it("renders compact format", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
     process.env.COPILOT_COST_FORMAT = "compact";
-    expect(renderPayload(payload, { persist: false })).toBe("$0.2934");
+    expect(renderPayload(payload)).toBe("$0,29");
   });
 
   it("renders verbose format", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
     process.env.COPILOT_COST_FORMAT = "verbose";
-    const output = renderPayload(payload, { persist: false });
-    expect(output).toContain("$0.2934 · 29.34 AIC");
+    const output = renderPayload(payload);
+    expect(output).toContain("$0,29 · 29,34 AIC");
     expect(output).toContain("fresh / 12.0k cache rd / 3.1k cache wr / 6.1k out");
     expect(output).toContain("900 reason");
   });
@@ -67,9 +67,10 @@ describe("renderPayload", () => {
   it("uses explicit payload AI credits when provided", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
     const payloadWithCredits = JSON.parse(JSON.stringify(payload)) as { cost: { total_ai_credits: number } };
+    Reflect.deleteProperty(payloadWithCredits, "ai_used");
     payloadWithCredits.cost.total_ai_credits = 12.345;
 
-    expect(renderPayload(payloadWithCredits, { persist: false })).toContain("12.35 AIC");
+    expect(renderPayload(payloadWithCredits)).toContain("12,35 AIC");
   });
 
   it("keeps rendering token usage when auto model pricing is unavailable", () => {
@@ -77,8 +78,9 @@ describe("renderPayload", () => {
     const autoPayload = JSON.parse(JSON.stringify(payload)) as { model: { id: string; display_name: string } };
     autoPayload.model.id = "auto";
     autoPayload.model.display_name = "Auto";
+    Reflect.deleteProperty(autoPayload, "ai_used");
 
-    const output = renderPayload(autoPayload, { persist: false });
+    const output = renderPayload(autoPayload);
 
     expect(output).toContain("? AIC (auto)");
     expect(output).toContain("38.2k in / 6.1k out");
@@ -86,16 +88,16 @@ describe("renderPayload", () => {
   });
 
   it.each([
-    ["standard", "$0.2934 · 29.34 AIC · 38.2k in / 6.1k out · 15.1k cache"],
-    ["compact", "$0.2934"],
-    ["full", "$0.2934 · 29.34 AIC · 23.1k fresh / 12.0k cache rd / 3.1k cache wr / 6.1k out · Σ 44.3k · 900 reason"],
-  ])("prices auto model from display name in %s format", (format, expected) => {
+    ["standard", "$0,29 · 29,34 AIC · 38.2k in / 6.1k out · 15.1k cache"],
+    ["compact", "$0,29"],
+    ["full", "$0,29 · 29,34 AIC · 23.1k fresh / 12.0k cache rd / 3.1k cache wr / 6.1k out · Σ 44.3k · 900 reason"],
+  ])("uses reported credits for auto in %s format", (format, expected) => {
     process.env.COPILOT_COST_NO_COLOR = "1";
     process.env.COPILOT_COST_FORMAT = format;
     const autoPayload = JSON.parse(JSON.stringify(payload)) as { model: { id: string } };
     autoPayload.model.id = "auto";
 
-    expect(renderPayload(autoPayload, { persist: false })).toBe(expected);
+    expect(renderPayload(autoPayload)).toBe(expected);
   });
 
   it.each([
@@ -108,8 +110,9 @@ describe("renderPayload", () => {
     const autoPayload = JSON.parse(JSON.stringify(payload)) as { model: { id: string; display_name: string } };
     autoPayload.model.id = "auto";
     autoPayload.model.display_name = "Auto";
+    Reflect.deleteProperty(autoPayload, "ai_used");
 
-    expect(renderPayload(autoPayload, { persist: false })).toBe(expected);
+    expect(renderPayload(autoPayload)).toBe(expected);
   });
 
   it("converts explicit AI credits to dollars in verbose format", () => {
@@ -117,9 +120,10 @@ describe("renderPayload", () => {
     process.env.COPILOT_COST_FORMAT = "verbose";
     const autoPayload = JSON.parse(JSON.stringify(payload)) as { model: { id: string }; cost: { total_ai_credits: number } };
     autoPayload.model.id = "auto";
+    Reflect.deleteProperty(autoPayload, "ai_used");
     autoPayload.cost.total_ai_credits = 12.345;
 
-    expect(renderPayload(autoPayload, { persist: false })).toContain("$0.1235 · 12.35 AIC");
+    expect(renderPayload(autoPayload)).toContain("$0,12 · 12,35 AIC");
   });
 
   it("allows AIC-only metric in compact format", () => {
@@ -127,36 +131,36 @@ describe("renderPayload", () => {
     process.env.COPILOT_COST_FORMAT = "compact";
     process.env.COPILOT_COST_METRIC = "aic";
 
-    expect(renderPayload(payload, { persist: false })).toBe("29.34 AIC");
+    expect(renderPayload(payload)).toBe("29,34 AIC");
   });
 
   it("allows dollars-only metric in standard format", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
     process.env.COPILOT_COST_METRIC = "usd";
 
-    expect(renderPayload(payload, { persist: false })).toBe("$0.2934 · 38.2k in / 6.1k out · 15.1k cache");
+    expect(renderPayload(payload)).toBe("$0,29 · 38.2k in / 6.1k out · 15.1k cache");
   });
 
   it("strips ANSI color when color is disabled", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
-    const output = renderPayload(payload, { persist: false });
+    const output = renderPayload(payload);
     expect(output).not.toMatch(/\u001b\[/);
   });
 
-  it("renders a zero placeholder by default when payload has no usage", () => {
+  it("distinguishes missing credits from zero", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
-    expect(renderPayload({}, { persist: false })).toBe("$0.0000 · 0.00 AIC · 0 in / 0 out");
+    expect(renderPayload({})).toBe("? AIC · 0 in / 0 out");
   });
 
   it("returns empty string when payload has no usage and COPILOT_COST_HIDE_ZERO is set", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
     process.env.COPILOT_COST_HIDE_ZERO = "1";
-    expect(renderPayload({}, { persist: false })).toBe("");
+    expect(renderPayload({})).toBe("");
   });
 
-  it("renders a zero placeholder in compact format by default", () => {
+  it("renders a reported zero in compact format", () => {
     process.env.COPILOT_COST_NO_COLOR = "1";
     process.env.COPILOT_COST_FORMAT = "compact";
-    expect(renderPayload({}, { persist: false })).toBe("$0.0000");
+    expect(renderPayload({ ai_used: { total_nano_aiu: 0 } })).toBe("$0,00");
   });
 });

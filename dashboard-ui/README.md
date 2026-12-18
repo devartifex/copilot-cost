@@ -1,9 +1,9 @@
 # Dashboard UI
 
-Vanilla HTML/JS dashboard styled with Tailwind CSS. Build from the repository root:
+The dashboard and Copilot app Canvas use the same HTML, JavaScript, CSS and native history reader in [`.github/extensions/copilot-cost`](../.github/extensions/copilot-cost). Edit those sources, not the generated files. Build from the repository root:
 
 ```sh
 npm run build:ui
 ```
 
-The build compiles `styles.src.css` into `dashboard-ui/dist/styles.css` and copies `index.html` plus `app.js` into `dashboard-ui/dist/`. The `dist/` directory is generated and should be refreshed after UI changes.
+The build copies the assets to `dashboard-ui/dist/`. Run `npm run build` for reader changes, and reload extensions in the Copilot app for Canvas changes.

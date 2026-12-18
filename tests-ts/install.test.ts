@@ -42,17 +42,16 @@ describe("install commands", () => {
     const settingsPath = path.join(home, ".copilot", "settings.json");
     const profilePath = path.join(home, ".zshrc");
     expect(existsSync(shim)).toBe(true);
-    expect(existsSync(otelDir)).toBe(true);
-    expect(existsSync(otelExporterPath)).toBe(true);
+    expect(existsSync(otelDir)).toBe(false);
+    expect(existsSync(otelExporterPath)).toBe(false);
     if (process.platform !== "win32") expect(statSync(shim).mode & 0o111).not.toBe(0);
     const settings = JSON.parse(readFileSync(settingsPath, "utf-8")) as { statusLine: { command: string }; experimental?: boolean };
     expect(settings.statusLine.command).toBe(shim);
     expect(settings).not.toHaveProperty("experimental");
-    expect(readFileSync(profilePath, "utf-8")).toContain("copilot-cost OTel exporter");
+    expect(existsSync(profilePath)).toBe(false);
 
     await expect(cmdInstall({ yes: true })).resolves.toBe(0);
-    const profile = readFileSync(profilePath, "utf-8");
-    expect(profile.match(/copilot-cost OTel exporter >>>/g)).toHaveLength(1);
+    expect(existsSync(profilePath)).toBe(false);
     const backups = readdirSync(path.dirname(settingsPath)).filter((name) => name.startsWith("settings.json.bak."));
     expect(backups).toHaveLength(0);
     expect(path.dirname(settingsPath)).toBe(path.join(home, ".copilot"));
@@ -126,12 +125,12 @@ describe("install commands", () => {
     expect(profileBackups(profilePath)).toHaveLength(0);
   });
 
-  it("default install configures OTel without prompting and keeps dashboard explicit", async () => {
+  it("configures legacy OTel only on request", async () => {
     const home = resetHome("default-otel");
     const logs: string[] = [];
     vi.mocked(console.log).mockImplementation((msg?: unknown) => { logs.push(String(msg)); });
     const { cmdInstall } = await import("../src/install.js");
-    await expect(cmdInstall()).resolves.toBe(0);
+    await expect(cmdInstall({ otelProfile: true })).resolves.toBe(0);
 
     expect(readFileSync(path.join(home, ".zshrc"), "utf-8")).toContain("COPILOT_OTEL_FILE_EXPORTER_PATH");
     const output = logs.join("\n");
@@ -147,7 +146,7 @@ describe("install commands", () => {
       PSModulePath: path.join(root, "powershell-profile", "Documents", "PowerShell", "Modules"),
     });
     const { cmdInstall } = await import("../src/install.js");
-    await expect(cmdInstall({ yes: true })).resolves.toBe(0);
+    await expect(cmdInstall({ yes: true, otelProfile: true })).resolves.toBe(0);
 
     const profilePath = path.join(home, "Documents", "PowerShell", "Microsoft.PowerShell_profile.ps1");
     expect(readFileSync(profilePath, "utf-8")).toContain("$env:COPILOT_OTEL_ENABLED = 'true'");
@@ -156,7 +155,7 @@ describe("install commands", () => {
   it("uninstall reverses install", async () => {
     const home = resetHome("uninstall");
     const { cmdInstall, cmdUninstall } = await import("../src/install.js");
-    await cmdInstall({ yes: true });
+    await cmdInstall({ yes: true, otelProfile: true });
     await expect(cmdUninstall({ yes: true })).resolves.toBe(0);
 
     const shim = path.join(home, ".copilot", "bin", shimName);
@@ -166,7 +165,7 @@ describe("install commands", () => {
     expect(readFileSync(path.join(home, ".zshrc"), "utf-8")).not.toContain("copilot-cost OTel exporter >>>");
   });
 
-  it("can skip shell profile edits and print manual OTel setup", async () => {
+  it("can skip shell profile edits without suggesting extra telemetry", async () => {
     const home = resetHome("manual-otel");
     const logs: string[] = [];
     vi.mocked(console.log).mockImplementation((msg?: unknown) => { logs.push(String(msg)); });
@@ -175,7 +174,6 @@ describe("install commands", () => {
 
     const profilePath = path.join(home, ".zshrc");
     expect(existsSync(profilePath)).toBe(false);
-    expect(logs.join("\n")).toContain("OTel profile edit skipped");
-    expect(logs.join("\n")).toContain("# >>> copilot-cost OTel exporter >>>");
+    expect(logs.join("\n")).not.toContain("OTel");
   });
 });

@@ -5,18 +5,22 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
-        node-version: [18.x, 20.x, 22.x]
+        node-version: [22.x, 24.x]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -35,3 +39,17 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Check standalone footer on older Node runtimes
+        if: matrix.node-version == '22.x'
+        run: |
+          for major in 18 20; do
+            output=$(NO_COLOR=1 npx --yes --package="node@$major" node dist/statusline.js < tests/fixtures/sample-payload.json)
+            [[ "$output" == *'$0,29'* && "$output" == *'29,34 AIC'* ]] || exit 1
+          done
+
+      - name: Exercise the installed statusline and dashboard
+        if: matrix.node-version == '22.x'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
