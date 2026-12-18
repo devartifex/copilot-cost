@@ -1,13 +1,13 @@
 # 💸 Copilot Cost
 
-> **See your GitHub Copilot session cost in the terminal, then explore where your credits went.**
+> **Track your GitHub Copilot costs in the CLI statusline, the Copilot app Canvas, and a local web dashboard.**
 
 [![CI](https://github.com/devartifex/copilot-cost/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devartifex/copilot-cost/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%20%7C%2024-43853d?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Privacy: local only](https://img.shields.io/badge/privacy-local--only-2ea44f)](#privacy)
 
-See how many **GitHub AI credits (AIC)** a Copilot session used, what those credits are worth in USD, and which models accounted for the most usage. Copilot Cost reads the credits Copilot already reports. No API key, telemetry exporter, or background service is required.
+Watch **AI credits (AIC) and USD** update as you work in the terminal or the Copilot app. Open the dashboard to compare models, find your most expensive sessions, or export a custom date range. Your usage stays on your device.
 
 ![Copilot CLI statusline showing $0,29, 29,34 AI credits and input, output and cache tokens](docs/ghcpcli.png)
 
@@ -114,6 +114,8 @@ The dashboard opens in your browser with **All history** selected. To choose a p
 4. Choose **Export CSV** to download the filtered records. Use **Refresh** to include new activity.
 
 ## How costs work
+
+**From token estimates to native credits.** Copilot Cost [launched in May 2026](https://github.com/devartifex/copilot-cost/releases/tag/v0.1.0), before GitHub Copilot CLI reported AI credits natively. The original statusline and dashboard estimated costs from OpenTelemetry token counts and published model prices. Since [v0.4.0](https://github.com/devartifex/copilot-cost/releases/tag/v0.4.0), all three views use the credits Copilot reports directly. No API key, telemetry exporter, or background service is required.
 
 [GitHub values one AI credit at $0.01 USD](https://docs.github.com/en/billing/concepts/product-billing/github-copilot-billing). Copilot reports usage in billionths of a credit (nano-AIU). GitHub applies model rates before reporting credits, so a model switch or price change does not require a local price refresh.
 
